@@ -63,6 +63,9 @@ void errorProcessor(int eCode, int iChoice) {
         case 0xFFFD:
             cout << "Ошибка: выбран не существующий пункт меню!" << endl << endl;
             break;
+        case 0xFFFC:
+            cout << "Ошибка: введённое число выходит за границы интервала!" << endl << endl;
+            break;
         case 0xFFFA:
             cout << "Ошибка: удаляемая книга отсутствует в списке книг!" << endl << endl;
             break;

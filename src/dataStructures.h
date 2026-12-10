@@ -6,7 +6,7 @@
 using namespace std;
 
 // Перечисляемые типы данных для определения статуса на книги на складе и типа поля соответственно
-enum state {GIVEN, INSTOCK};
+enum state {GIVEN, INSTOCK, UNKNOWN};
 enum searchParam {ID, TITLE, AUTHOR, YEAROFRELEASE, CURSTATE};
 
 // Объявление класса хещ-таблицы учета книг
@@ -24,7 +24,7 @@ class book {
 
     public:
         // Конструктор и деструктор класса book
-        book(string ID = "", string title = "", string author = "", int yearOfRelease = 0000, state curState = INSTOCK);
+        book(string ID = "", string title = "Нет данных", string author = "Нет данных", int yearOfRelease = 0, state curState = UNKNOWN);
         ~book();
 
         // Методы установки значения поля экземпляра класса

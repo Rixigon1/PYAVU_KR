@@ -24,24 +24,41 @@ TUI::~TUI() {
 // Метод вывода главного меню программы
 int TUI::showMainMenu() {
     string choice;
+    int eCode = 0;
+    bool exitSizeConf = false;
     if(!table) {
-        cout << "Добро пожаловать в приложение учета книжного фонда." << endl
-             << "Для выхода нажмите клавишу e на английской раскладке" << endl << endl
-             << "Для начала работы введите размер таблицы" << endl << endl;
-        getline(cin, choice);
+        while(!exitSizeConf) {
+            system("cls");
+            errorProcessor(eCode);
+            cout << "Добро пожаловать в приложение учета книжного фонда." << endl
+                 << "Для выхода нажмите клавишу e на английской раскладке" << endl << endl
+                 << "Для начала работы введите размер таблицы" << endl << endl;
+            getline(cin, choice);
 
-        size_t pos;
-        if(int code = eraseSpaces(choice); code != 0) { return code; }
+            size_t pos;
+            eCode = eraseSpaces(choice);
+            if(eCode != 0) { // Введена пустая строка
+                continue;
+            }
 
-        if(choice == "e") return 0xDEAD; // Выбран выход из приложения
+            if(choice == "e") {return 0xDEAD;} // Выбран выход из приложения
 
-        pos = choice.find_first_not_of("0123456789");
-        if(pos != string::npos) return 0xFFFE; // Введено не число
+            pos = choice.find_first_not_of("0123456789");
+            if(pos != string::npos) {
+                eCode = 0xFFFE; // Введено не число
+                continue;
+            }
 
-        int iChoice = stoi(choice);
-        if(iChoice == 0) return 0xFFF3;
-        table = new bookTable(iChoice);
-        system("cls");
+            int iChoice = stoi(choice);
+            if(iChoice == 0) {
+                eCode = 0xFFF3; // Размерность таблицы не может быть нулевой
+                continue;
+            }
+            table = new bookTable(iChoice);
+            exitSizeConf = true;
+            system("cls");
+            eCode = 0;
+        }
     }
     cout << "Выберете желаемое действие: " << endl
          << "1)  Добавить новую книгу" << endl
@@ -84,6 +101,7 @@ int TUI::chooseSParam(searchParam& sParam, string& buf) {
     size_t pos;
     while(!retMenu) {
         while(!exitChoosing) {
+            system("cls");
             errorProcessor(eCode);
             cout << "Выберете параметр по которому требуется провести поиск." << endl
                  << "Для возвращения в главное меню нажмите e на английской раскладке клавиатуры: " << endl
@@ -520,10 +538,11 @@ int TUI::exec() {
                 cout << "Введите инвентарный номер книги, статус которой требуется изменить: " << endl
                      << ">>";
                 getline(cin, sID);
-                sBookList = (table->searchBook(sID, ID))[0];
-                if(sBookList == nullptr) {eCode= 0xFFF9; continue;}
                 eCode = eraseSpaces(sID);
                 if(eCode != 0) continue;
+                if(sID == "e") {eCode = 0xAAA3; continue;}
+                sBookList = (table->searchBook(sID, ID))[0];
+                if(sBookList == nullptr) {eCode= 0xFFF9; continue;}
                 eCode = chooseState(newState);
                 if(eCode != 0) continue;
                 sBookLists = table->searchBook(sID, ID);
@@ -584,11 +603,24 @@ int TUI::exec() {
                 string choice;
                 int iChoice;
                 size_t pos;
+
+                if(!bEmpty) {
+                    cout << "ВНИМАНИЕ!" << endl
+                         << "При загрузке нового каталога текущая таблица будет удалена." << endl
+                         << "Если загрузка будет отменена или завершится ошибкой, "
+                         << "данные текущей таблицы могут быть потеряны." << endl
+                         << "Рекомендуется предварительно сохранить текущую таблицу в файл." << endl << endl
+                         << "Нажмите любую клавишу для продолжения." << endl
+                         << ">>";
+                    getch();
+                    system("cls");
+                }
+
                 if(!bEmpty and !table->isSaved()) {
                     system("cls");
                     while(!exitReading) {
                         errorProcessor(eCode);
-                        cout << "Текущая таблица не сохранена. Выберете действие над таблицей:" << endl
+                        cout << "Текущая таблица не сохранена. Выберете действие над таблицей." << endl
                              << "Для возвращения в главное меню нажмите e на английской раскладке клавиатуры: " << endl
                              << "1) Сохранить текущую таблицу и открыть новую таблицу из файла" << endl
                              << "2) Удалить текущую таблицу и открыть новую таблицу из файла" << endl << endl
@@ -597,7 +629,7 @@ int TUI::exec() {
                         system("cls");
                         eCode = eraseSpaces(choice);
                         if(eCode != 0) continue;
-                        if(choice == "e") {exitReading = true; eCode = 0xAAA3; continue;}
+                        if(choice == "e") {exitReading = true; eCode = 0xAAA5; continue;}
                         pos = choice.find_first_not_of("0123456789");
                         if(pos != string::npos) {eCode = 0xFFFE; continue;} // Введено не число
                         iChoice = stoi(choice);
@@ -627,7 +659,6 @@ int TUI::exec() {
                 if(eCode != 0) continue;
                 eCode = workWithFile(false);
                 system("cls");
-                // if(eCode == 0) cout << "Чтение из файла выполнено успешно!" << endl << endl;
                 break;
             }
             // Сохранить список книг в файл
@@ -641,13 +672,31 @@ int TUI::exec() {
                 if(bEmpty) {eCode = 0xFFF1; continue;}
                 eCode = workWithFile(true);
                 system("cls");
-                // if(eCode == 0) cout << "Запись в файл выполнена успешно!" << endl << endl;
                 break;
             }
             // Справка о работе приложения
             case 11:
                 system("cls");
-                cout << "To be continued" << endl;
+
+                cout << "Справка о работе приложения" << endl << endl
+                     << "Программа предназначена для учета книжного фонда "
+                     << "с использованием хеш-таблицы и метода цепочек." << endl << endl
+
+                     << "Основные возможности:" << endl
+                     << "- Добавление, редактирование и удаление книг." << endl
+                     << "- Поиск по ID, автору и названию книги." << endl
+                     << "- Изменение статуса книги (выдана/на складе)." << endl
+                     << "- Просмотр таблицы и доступных экземпляров книг." << endl
+                     << "- Чтение и сохранение каталога в TXT-файл." << endl
+                     << "- Статусы: GIVEN - книга выдана, INSTOCK - книга находится на складе, UNKNOWN - нет данных о статусе книги." << endl << endl
+                     << "Ограничения:" << endl
+                     << "- Инвентарный номер должен быть уникальным." << endl
+                     << "- Допустимый год издания: 1700-2026." << endl
+                     << "- Поиск требует точного совпадения с учетом регистра." << endl
+                     << "- Изменение ID и размера таблицы не предусмотрено." << endl << endl
+                     << "Нажмите любую клавишу для возвращения в меню." << endl
+                     << ">>";
+
                 getch();
                 system("cls");
                 break;

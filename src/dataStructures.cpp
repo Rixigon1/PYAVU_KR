@@ -212,8 +212,12 @@ ostream& operator<<(ostream& out, const book& book) {
     out << "Идентификатор книги: " << setw(45) << book.ID << endl
         << "Наименование книги:  " << setw(45) << book.title << endl
         << "Имя автора книги:    " << setw(45) << book.author << endl
-        << "Год издания книги:   " << setw(45) << book.yearOfRelease << endl
-        << "Статус:              " << setw(45) << ((book.curState == GIVEN) ? "Выдана" : "На складе") << endl;
+        << "Год издания книги:   " << setw(45) << (book.yearOfRelease == 0 ? "Нет данных" :
+                                                   book.yearOfRelease == 1 ? "Некорректный формат года" :
+                                                   book.yearOfRelease == 2 ? "Год вне допустимого диапазона" :
+                                                   to_string(book.yearOfRelease)) << endl
+        << "Статус:              " << setw(45) << (book.curState == GIVEN ? "Выдана" : book.curState == INSTOCK ? "На складе" : "Нет данных") << endl;
+
     return out;
 }
 
@@ -317,13 +321,10 @@ bookTable::~bookTable() {
 }
 
 // Хеш-функция определния значения хеша инвентарного номера книги
-
-// Переработать в более оптимальную
-// Подумать над переполнением
 unsigned int bookTable::hash(string bookID) {
     unsigned res = 0;
-    for(char c : bookID) {
-        res = (res+1) * c + 15;
+    for(unsigned char c : bookID) {
+        res = res * 31 + c;
     }
     return res;
 }
@@ -389,8 +390,6 @@ int bookTable::readFromFile(const string& fileName) {
         int i = 0;
         size_t pos = 0;
         string buffer = "";
-        string coordDataBuf = "";
-        double coordData = 0;
 
         // Очистка строкового потока
         ss.str("");
@@ -402,41 +401,61 @@ int bookTable::readFromFile(const string& fileName) {
         ss << ssBuffer;
         // Чтение полей экземпляра класса book из полученной строки файла
         while(getline(ss, buffer, '$')) {
-            if(buffer != "" &&  buffer != "\n") {
-                switch (i) {
-                case 0:
-                    newBook = new book(buffer);
-                    if((searchBook(newBook->getID(), searchParam::ID))[0] != nullptr) {
-                        readCode = 0xEEEE;
-                        delete newBook;
-                        newBook = nullptr;
-                    }
-                    break;
-                case 1:
-                    if(!newBook) break;
-                    newBook->setTitle(buffer);
-                    break;
-                case 2:
-                    if(!newBook) break;
-                    newBook->setAuthor(buffer);
-                    break;
-                case 3:
-                    if(!newBook) break;
-                    if(eCode != 0) {
-                        newBook->setYearOfRelease(0000);
-                    }
-                    else {
-                        newBook->setYearOfRelease(stoi(buffer));
-                    }
-                    break;
-                case 4:
-                    if(!newBook) break;
-                    if(buffer == "GIVEN") newBook->setState(GIVEN);
-                    if(buffer == "INSTOCK") newBook->setState(INSTOCK);
-                    break;
-                default:
+            switch (i) {
+            case 0:
+                if(buffer.empty()) break;
+                newBook = new book(buffer);
+                if((searchBook(newBook->getID(), searchParam::ID))[0] != nullptr) {
+                    readCode = 0xEEEE;
+                    delete newBook;
+                    newBook = nullptr;
+                }
+                break;
+            case 1:
+                if(!newBook) break;
+                if(buffer.empty()) buffer = "Нет данных";
+                newBook->setTitle(buffer);
+                break;
+            case 2:
+                if(!newBook) break;
+                if(buffer.empty()) buffer = "Нет данных";
+                newBook->setAuthor(buffer);
+                break;
+            case 3: {
+                if(!newBook) break;
+                if(buffer == "0" || buffer == "1" || buffer == "2") {
+                    newBook->setYearOfRelease(stoi(buffer));
                     break;
                 }
+                if(buffer.empty()) {
+                    newBook->setYearOfRelease(0);
+                    break;
+                }
+                if(buffer.find_first_not_of("0123456789") != string::npos) {
+                    newBook->setYearOfRelease(1);
+                    break;
+                }
+                int year = 0;
+                for(char c : buffer) {
+                    year = year * 10 + (c - '0');
+                    if(year > 2026) break;
+                }
+                if(year < 1700 || year > 2026)
+                    newBook->setYearOfRelease(2);
+                else
+                    newBook->setYearOfRelease(year);
+
+                break;
+            }
+            case 4:
+                if(!newBook) break;
+                if(buffer.empty()) buffer = "Нет данных";
+                if(buffer == "GIVEN") newBook->setState(GIVEN);
+                else if(buffer == "INSTOCK") newBook->setState(INSTOCK);
+                else newBook->setState(UNKNOWN);
+                break;
+            default:
+                break;
             }
             i++;
         }
@@ -447,7 +466,7 @@ int bookTable::readFromFile(const string& fileName) {
     return readCode;
 }
 
-// Метод записи в файл хещ-таблицы
+// Метод записи в файл хеш-таблицы
 int bookTable::writeToFile(const string& fileName) {
     fstream fid;
     stringstream ss;
@@ -466,6 +485,7 @@ int bookTable::writeToFile(const string& fileName) {
 
             if((curBook->getState()) == GIVEN) ss << "GIVEN" << "\n";
             if((curBook->getState()) == INSTOCK) ss << "INSTOCK" << "\n";
+            if(curBook->getState() == UNKNOWN) ss << "UNKNOWN" << "\n";
             fid << ss.str();
             ss.str("");
             ss.clear();
