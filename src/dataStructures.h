@@ -81,7 +81,6 @@ class bookList {
         // Метод удаления экземпляра класса book в списко книг
         int deleteBook(string delBookID);
 
-        // ПЕРЕДЕЛАТЬ ПОД ПОИСК ВСЕХ ЭЛЕМЕНТОВ ДЛЯ ЗНАЧЕНИЙ АВТОР И НАЗВАНИЕ
         // Метод поиска книги с заданным пользователем параметром
         template<typename T>
         vector<bookList*> searchBook(T sValue, searchParam sParam) {
@@ -116,6 +115,10 @@ class bookTable {
         int tableSize;    // Размер массива списка книг
         bool saved;       // Флаг сохранения хеш-таблицы в файл
 
+        // Метод для экранирования разделительных символов
+        string encodeField(const string& value);
+        string decodeField(const string& value);
+
         // Хеш-функция определния значения хеша инвентарного номера книги
         unsigned int hash(string bookID);
 
@@ -132,7 +135,6 @@ class bookTable {
         int deleteBook(string delBookID);
 
 
-        // ПЕРЕДЕЛАТЬ ПОД ПОИСК ВСЕХ ЭЛЕМЕНТОВ ДЛЯ ЗНАЧЕНИЙ АВТОР И НАЗВАНИЕ
         // Шаблонный метод поиска книги по заданному пользователем параметру
         template<typename T>
         vector<bookList*> searchBook(T value, searchParam sParam) {

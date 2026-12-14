@@ -6,6 +6,7 @@
 #include <iomanip>
 #include <utility>
 #include <sstream>
+#include <algorithm>
 #include <unordered_map>
 
 #include "utils.h"
@@ -152,8 +153,16 @@ int book::createBook(bookTable* bTable) {
                 pos = buffer.find_first_not_of("0123456789");
                 if(pos != string::npos) {eCode = 0xFFFE; continue;} // Введено не число
 
+                if(buffer.length() != 4) {
+                    eCode = 0xFFFC;
+                    continue;
+                }
+
                 iBuffer = stoi(buffer);
-                if(iBuffer > 2026 || iBuffer < 1700) {eCode = 0xFFFC; continue;} // Введённое число выходит за границы интервала
+                if(iBuffer > 2026 || iBuffer < 1700) {
+                    eCode = 0xFFFC;
+                    continue;
+                }// Введённое число выходит за границы интервала
 
                 yearOfRelease = iBuffer;
                 i++;
@@ -178,8 +187,17 @@ int book::createBook(bookTable* bTable) {
                 pos = buffer.find_first_not_of("0123456789");
                 if(pos != string::npos) {eCode = 0xFFFE; continue;} // Введено не число
 
+                if(buffer.length() != 1) {
+                    eCode = 0xFFFC;
+                    continue;
+                }
+
                 iBuffer = stoi(buffer);
-                if(iBuffer != 1 && iBuffer != 2) {eCode = 0xFFFC; continue;} // Введенное значение вышло за допустимые границы значений
+
+                if(iBuffer != 1 && iBuffer != 2) {
+                    eCode = 0xFFFC;
+                    continue;
+                } // Введенное значение вышло за допустимые границы значений
 
                 if(iBuffer == 1) {
                     curState = GIVEN;
@@ -223,6 +241,7 @@ ostream& operator<<(ostream& out, const book& book) {
 
 // Деструктор класса
 book::~book() {}
+
 //--------------------------------------------------------------------------------------------------------------
 //--------------------------------------------------------------------------------------------------------------
 
@@ -320,6 +339,41 @@ bookTable::~bookTable() {
     delete[] table;
 }
 
+string bookTable::encodeField(const string& value) {
+    string result;
+
+    for(char c : value) {
+        if(c == '%')
+            result += "%25";
+        else if(c == '$')
+            result += "%24";
+        else
+            result += c;
+    }
+
+    return result;
+}
+
+string bookTable::decodeField(const string& value) {
+    string result;
+
+    for(int i = 0; i < value.size(); i++) {
+        if(value.compare(i, 3, "%24") == 0) {
+            result += '$';
+            i += 2;
+        }
+        else if(value.compare(i, 3, "%25") == 0) {
+            result += '%';
+            i += 2;
+        }
+        else {
+            result += value[i];
+        }
+    }
+
+    return result;
+}
+
 // Хеш-функция определния значения хеша инвентарного номера книги
 unsigned int bookTable::hash(string bookID) {
     unsigned res = 0;
@@ -385,6 +439,10 @@ int bookTable::readFromFile(const string& fileName) {
 
     // Циклическое чтение строки со значениями полей экземпляра класса book
     while(getline(fid, ssBuffer)) {
+        if(ssBuffer.empty() || count(ssBuffer.begin(), ssBuffer.end(), '$') != 4 || ssBuffer.front() == '$') {
+            return 0xFFF0;
+        }
+
         book* newBook = nullptr;
         ssBuffer += '$';
         int i = 0;
@@ -404,7 +462,7 @@ int bookTable::readFromFile(const string& fileName) {
             switch (i) {
             case 0:
                 if(buffer.empty()) break;
-                newBook = new book(buffer);
+                newBook = new book(decodeField(buffer));
                 if((searchBook(newBook->getID(), searchParam::ID))[0] != nullptr) {
                     readCode = 0xEEEE;
                     delete newBook;
@@ -414,12 +472,12 @@ int bookTable::readFromFile(const string& fileName) {
             case 1:
                 if(!newBook) break;
                 if(buffer.empty()) buffer = "Нет данных";
-                newBook->setTitle(buffer);
+                newBook->setTitle(decodeField(buffer));
                 break;
             case 2:
                 if(!newBook) break;
                 if(buffer.empty()) buffer = "Нет данных";
-                newBook->setAuthor(buffer);
+                newBook->setAuthor(decodeField(buffer));
                 break;
             case 3: {
                 if(!newBook) break;
@@ -478,9 +536,9 @@ int bookTable::writeToFile(const string& fileName) {
         bookList* iter = table[i]->getNextBookList();
         while(iter != nullptr) {
             book* curBook = iter->getBook();
-            ss << curBook->getID() << "$"
-               << curBook->getTitle() << "$"
-               << curBook->getAuthor() << "$"
+            ss << encodeField(curBook->getID()) << "$"
+               << encodeField(curBook->getTitle()) << "$"
+               << encodeField(curBook->getAuthor()) << "$"
                << curBook->getYearOfRelease() << "$";
 
             if((curBook->getState()) == GIVEN) ss << "GIVEN" << "\n";

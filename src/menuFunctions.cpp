@@ -49,9 +49,20 @@ int TUI::showMainMenu() {
                 continue;
             }
 
+            if(choice.length() > 5) {
+                eCode = 0xFFFC;
+                continue;
+            }
+
             int iChoice = stoi(choice);
+
             if(iChoice == 0) {
-                eCode = 0xFFF3; // Размерность таблицы не может быть нулевой
+                eCode = 0xFFF3;
+                continue;
+            }
+
+            if(iChoice > 10000) {
+                eCode = 0xFFFC;
                 continue;
             }
             table = new bookTable(iChoice);
@@ -85,8 +96,13 @@ int TUI::showMainMenu() {
     pos = choice.find_first_not_of("0123456789");
     if(pos != string::npos) return 0xFFFE; // Введено не число
 
+    if(choice.length() > 2) {
+        return 0xFFFD;
+    }
     int iChoice = stoi(choice);
-    if(iChoice > 12) return 0xFFFD; // Выбран не существующий пункт меню
+
+    if(iChoice < 1 || iChoice > 12)
+        return 0xFFFD; // Выбран не существующий пункт меню
 
     return iChoice;
 }
@@ -115,8 +131,18 @@ int TUI::chooseSParam(searchParam& sParam, string& buf) {
             if(choice == "e") {exitChoosing = true; continue;}
             pos = choice.find_first_not_of("0123456789");
             if(pos != string::npos) {eCode = 0xFFFE; continue;} // Введено не число
+
+            if(choice.length() != 1) {
+                eCode = 0xFFFD;
+                continue;
+            }
+
             iChoice = stoi(choice);
-            if(iChoice > 3 || iChoice == 0) {eCode = 0xFFFD; continue;} // Выбран не существующий пункт меню
+            if(iChoice < 1 || iChoice > 3) {
+                eCode = 0xFFFD;
+                continue;
+            } // Выбран не существующий пункт меню
+
             switch (iChoice) {
             case 1:
                 sParam = ID;
@@ -175,8 +201,17 @@ int TUI::chooseState(state& newState) {
         if(choice == "e") {exitChoosing = true; eCode = 0xAAA3; continue;}
         pos = choice.find_first_not_of("0123456789");
         if(pos != string::npos) {eCode = 0xFFFE; continue;} // Введено не число
+        if(choice.length() != 1) {
+            eCode = 0xFFFD;
+            continue;
+        }
+
         iChoice = stoi(choice);
-        if(iChoice > 3) {eCode = 0xFFFD; continue;} // Выбран не существующий пункт меню
+        if(iChoice < 1 || iChoice > 2) {
+            eCode = 0xFFFD;
+            continue;
+        } // Выбран не существующий пункт меню
+
         switch (iChoice) {
         case 1:
             newState = GIVEN;
@@ -210,8 +245,13 @@ int TUI::showAdditionalMainMenu() {
     pos = choice.find_first_not_of("0123456789");
     if(pos != string::npos) return 0xFFFE; // Введено не число
 
+    if(choice.length() != 1)
+        return 0xFFFD;
+
     int iChoice = stoi(choice);
-    if(iChoice > 3) return 0xFFFD; // Выбран не существующий пункт меню
+    if(iChoice < 1 || iChoice > 3) {
+        return 0xFFFD;
+    } // Выбран не существующий пункт меню
 
     return iChoice;
 }
@@ -280,14 +320,17 @@ int TUI::chooseFile(string &fileName, bool toWrite) {
                     if(menuChooser == "e") {return 0xAAA2;}
                     pos = menuChooser.find_first_not_of("0123456789");
                     if(pos != string::npos) {return 0xFFFE;} // Введено не число
+                    if(menuChooser.length() != 1)
+                        return 0xFFFD;
+
                     iChoice = stoi(menuChooser);
-                    if(iChoice > 2 || iChoice == 0) {return 0xFFFD;} // Выбран не существующий пункт меню
+
+                    if(iChoice < 1 || iChoice > 2) {
+                        return 0xFFFD;
+                    } // Выбран не существующий пункт меню
 
                     switch (iChoice) {
                     case 1:
-                        fid.close();
-                        fid.open(fileName, ios::trunc | ios::out);
-                        fid.close();
                         break;
                     case 2:
                         fid.close();
@@ -329,12 +372,17 @@ int TUI::workWithFile(bool toWrite) {
             eCode = table->writeToFile(fileName);
         }
         else {
-            if(!table->isEmpty()) {
-                int tSize = table->getSize();
+            bookTable* newTable = new bookTable(table->getSize());
+
+            eCode = newTable->readFromFile(fileName);
+
+            if(eCode == 0) {
                 delete table;
-                table = new bookTable(tSize);
+                table = newTable;
             }
-            eCode = table->readFromFile(fileName);
+            else {
+                delete newTable;
+            }
         }
         exitWork = true;
 
@@ -349,7 +397,12 @@ int TUI::exec() {
     while(!exitApp) {
         system("cls");
         errorProcessor(eCode, iChoice);
+
         iChoice = showMainMenu();
+        if(iChoice == 0xFFFF || iChoice == 0xFFFE || iChoice == 0xFFFD) {
+            eCode = iChoice;
+            continue;
+        }
         eCode = 0;
         switch (iChoice) {
             // Добавить новую книгу
@@ -405,8 +458,17 @@ int TUI::exec() {
                     size_t pos;
                     pos = buffer.find_first_not_of("0123456789");
                     if(pos != string::npos) {eCode = 0xFFFE; continue;}
+                    if(buffer.length() != 1) {
+                        eCode = 0xFFFD;
+                        continue;
+                    }
+
                     iBuffer = stoi(buffer);
-                    if(iBuffer == 0) {eCode = 0xFFFD; continue;}
+                    if(iBuffer < 1 || iBuffer > 3) {
+                        eCode = 0xFFFD;
+                        continue;
+                    }
+
                     bool exitEdit2 = false;
                     switch (iBuffer) {
                         // Имя автора
@@ -414,7 +476,7 @@ int TUI::exec() {
                             while(!exitEdit2) {
                                 system("cls");
                                 errorProcessor(eCode);
-                                cout << "Введите имя автора"
+                                cout << "Введите имя автора" << endl
                                      << "Для возвращения в главное меню нажмите e на английской раскладке клавиатуры" << endl
                                      << ">>";
                                 getline(cin, buffer);
@@ -431,7 +493,7 @@ int TUI::exec() {
                             while(!exitEdit2) {
                                 system("cls");
                                 errorProcessor(eCode);
-                                cout << "Введите название книги"
+                                cout << "Введите название книги" << endl
                                      << "Для возвращения в главное меню нажмите e на английской раскладке клавиатуры" << endl
                                      << ">>";
                                 getline(cin, buffer);
@@ -459,8 +521,18 @@ int TUI::exec() {
                                 size_t pos;
                                 pos = buffer.find_first_not_of("0123456789");
                                 if(pos != string::npos) {eCode = 0xFFFE; continue;}
+                                if(buffer.length() != 4) {
+                                    eCode = 0xFFFC;
+                                    continue;
+                                }
+
                                 iBuffer = stoi(buffer);
-                                if(iBuffer > 2026 || iBuffer < 1700) {eCode = 0xFFFC; continue;}
+
+                                if(iBuffer < 1700 || iBuffer > 2026) {
+                                    eCode = 0xFFFC;
+                                    continue;
+                                }
+
                                 sBookList->getNextBookList()->getBook()->setYearOfRelease(iBuffer);
                                 exitEdit2 = true;
                                 table->changeSaved(false);
@@ -604,18 +676,6 @@ int TUI::exec() {
                 int iChoice;
                 size_t pos;
 
-                if(!bEmpty) {
-                    cout << "ВНИМАНИЕ!" << endl
-                         << "При загрузке нового каталога текущая таблица будет удалена." << endl
-                         << "Если загрузка будет отменена или завершится ошибкой, "
-                         << "данные текущей таблицы могут быть потеряны." << endl
-                         << "Рекомендуется предварительно сохранить текущую таблицу в файл." << endl << endl
-                         << "Нажмите любую клавишу для продолжения." << endl
-                         << ">>";
-                    getch();
-                    system("cls");
-                }
-
                 if(!bEmpty and !table->isSaved()) {
                     system("cls");
                     while(!exitReading) {
@@ -632,22 +692,25 @@ int TUI::exec() {
                         if(choice == "e") {exitReading = true; eCode = 0xAAA5; continue;}
                         pos = choice.find_first_not_of("0123456789");
                         if(pos != string::npos) {eCode = 0xFFFE; continue;} // Введено не число
+
+                        if(choice.length() != 1) {
+                            eCode = 0xFFFD;
+                            continue;
+                        }
+
                         iChoice = stoi(choice);
-                        if(iChoice >= 3 || iChoice == 0) {eCode = 0xFFFD; continue;} // Выбран не существующий пункт меню
-                        switch (iChoice) {
+                        if(iChoice < 1 || iChoice > 2) {
+                            eCode = 0xFFFD;
+                            continue;
+                        } // Выбран не существующий пункт меню
+
+                        switch(iChoice) {
                         case 1: {
                             eCode = workWithFile(true);
-                            if(eCode != 0) {exitReading = true; continue;}
-                            int tSize = table->getSize();
-                            delete table;
-                            table = new bookTable(tSize);
                             exitReading = true;
                             break;
                         }
                         case 2: {
-                            int tSize = table->getSize();
-                            delete table;
-                            table = new bookTable(tSize);
                             exitReading = true;
                             break;
                         }
@@ -664,12 +727,6 @@ int TUI::exec() {
             // Сохранить список книг в файл
             case 10: {
                 system("cls");
-                if(table->isEmpty()) {
-                    eCode = 0xFFF1;
-                    continue;
-                }
-                bool bEmpty = table->isEmpty();
-                if(bEmpty) {eCode = 0xFFF1; continue;}
                 eCode = workWithFile(true);
                 system("cls");
                 break;
@@ -687,7 +744,7 @@ int TUI::exec() {
                      << "- Поиск по ID, автору и названию книги." << endl
                      << "- Изменение статуса книги (выдана/на складе)." << endl
                      << "- Просмотр таблицы и доступных экземпляров книг." << endl
-                     << "- Чтение и сохранение каталога в TXT-файл." << endl
+                     << "- Чтение и сохранение таблицы в TXT-файл." << endl
                      << "- Статусы: GIVEN - книга выдана, INSTOCK - книга находится на складе, UNKNOWN - нет данных о статусе книги." << endl << endl
                      << "Ограничения:" << endl
                      << "- Инвентарный номер должен быть уникальным." << endl
